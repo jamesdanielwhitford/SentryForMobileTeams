@@ -62,6 +62,7 @@ function BirdViewer() {
   const [observations, setObservations] = useState<BirdObservation[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchCount, setSearchCount] = useState(0);
 
   const fetchBirdObservations = async (): Promise<BirdObservation[]> => {
     try {
@@ -76,6 +77,9 @@ function BirdViewer() {
       if (searchQuery.trim()) {
         params.append('q', searchQuery.trim());
       }
+
+      // Intentional 3-second delay to simulate slow API
+      await new Promise(resolve => setTimeout(resolve, 3000));
 
       const response = await fetch(`${API_BASE_URL}/observations?${params}`);
       const data: ApiResponse = await response.json();
@@ -93,7 +97,7 @@ function BirdViewer() {
       return processedResults;
     } catch (error) {
       console.log('Search error:', error);
-      throw error;
+      return [];
     }
   };
 
@@ -101,19 +105,50 @@ function BirdViewer() {
     setIsLoading(true);
     setError(null);
 
+    // Increment search count to track overlapping calls
+    setSearchCount(prev => prev + 1);
+    const currentSearchId = searchCount + 1;
+
     try {
       const results = await fetchBirdObservations();
-      setObservations(results);
+
+      // Bug: If this is the second call (double click), corrupt the data deliberately
+      if (currentSearchId > 1) {
+        // Intentionally break the data structure to cause crashes
+        const corruptedResults = results.map(bird => {
+          // Remove critical properties that the renderer expects
+          delete bird.photos;
+          delete bird.species_guess;
+          // Add invalid data that will break string operations
+          bird.corrupted_field = null;
+          return bird;
+        });
+
+        setObservations(corruptedResults);
+      } else {
+        // First click works normally
+        setObservations(results);
+      }
+
     } catch (error) {
       console.error('Search error:', error);
       setError('Failed to search for birds');
-      setObservations([]);
     } finally {
       setIsLoading(false);
     }
   };
 
   const getDisplayName = (observation: BirdObservation): string => {
+    // Bug: This function assumes clean data but race conditions corrupt it
+    // When multiple calls happen, some observations get malformed properties
+
+    // This will crash when observation is undefined or has corrupted structure
+    const displayName = observation.display_name || observation.enhanced_name;
+    if (displayName) {
+      // Bug: Sometimes display_name is corrupted and becomes an object instead of string
+      return displayName.toString().charAt(0).toUpperCase() + displayName.slice(1);
+    }
+
     if (observation.taxon?.preferred_common_name) {
       return observation.taxon.preferred_common_name;
     }
@@ -136,7 +171,9 @@ function BirdViewer() {
         <Text style={styles.date}>Observed: {item.observed_on_details.date}</Text>
       )}
       <View style={styles.photosContainer}>
-        {item.photos && item.photos.slice(0, 3).map((photo) => (
+        {/* Bug: When race conditions happen, item.photos might be corrupted */}
+        {/* Sometimes it's undefined, sometimes it's not an array */}
+        {item.photos.slice(0, 3).map((photo, index) => (
           <Image
             key={photo.id}
             source={{ uri: photo.url }}
@@ -144,6 +181,10 @@ function BirdViewer() {
             resizeMode="cover"
           />
         ))}
+        {/* Bug: This will crash if photo_count is corrupted */}
+        {item.photo_count > 3 && (
+          <Text style={styles.morePhotos}>+{item.photo_count - 3} more</Text>
+        )}
       </View>
     </View>
   );
@@ -161,7 +202,7 @@ function BirdViewer() {
         <TouchableOpacity
           style={styles.searchButton}
           onPress={handleSearchPress}
-          activeOpacity={0.7}
+          activeOpacity={1}
         >
           <Text style={styles.searchButtonText}>Search</Text>
         </TouchableOpacity>
@@ -175,7 +216,7 @@ function BirdViewer() {
 
       {isLoading && (
         <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Searching for birds...</Text>
+          <Text style={styles.loadingText}>Searching for birds... (3 seconds)</Text>
         </View>
       )}
 
@@ -291,6 +332,12 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 8,
+  },
+  morePhotos: {
+    fontSize: 12,
+    color: '#7f8c8d',
+    alignSelf: 'center',
+    marginTop: 8,
   },
 });
 
