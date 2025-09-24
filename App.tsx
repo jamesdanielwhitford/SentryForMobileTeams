@@ -19,6 +19,12 @@ import * as Sentry from "@sentry/react-native";
 Sentry.init({
   dsn: "https://bad353238bc242f7624136536791f003@o1176753.ingest.us.sentry.io/4510074214219776",
   sendDefaultPii: true,
+  // Set tracesSampleRate to 1.0 to capture 100% of transactions for tracing.
+  // We recommend adjusting this value in production.
+  tracesSampleRate: 1.0,
+  // profilesSampleRate is relative to tracesSampleRate.
+  // Here, we'll capture profiles for 100% of transactions.
+  profilesSampleRate: 1.0,
   // Record Session Replays for 100% of Sessions and 100% of Replays on Errors
   replaysSessionSampleRate: 1.0,
   replaysOnErrorSampleRate: 1.0,
@@ -74,41 +80,49 @@ function BirdViewer() {
   const [error, setError] = useState<string | null>(null);
   const [searchCount, setSearchCount] = useState(0);
 
-  const fetchBirdObservations = async (): Promise<BirdObservation[]> => {
-    try {
-      const params = new URLSearchParams({
-        iconic_taxa: 'Aves',
-        'has[]': 'photos',
-        per_page: '200',
-        order: 'desc',
-        order_by: 'created_at',
-      });
+  const fetchBirdObservations = async () => {
+    return Sentry.startSpan({ name: 'bird_search.api_call', op: 'bird_search' }, async (span) => {
+      try {
+        const params = new URLSearchParams({
+          iconic_taxa: 'Aves',
+          'has[]': 'photos',
+          per_page: '200',
+          order: 'desc',
+          order_by: 'created_at',
+        });
 
-      if (searchQuery.trim()) {
-        params.append('q', searchQuery.trim());
+        if (searchQuery.trim()) {
+          params.append('q', searchQuery.trim());
+        }
+
+        // Intentional 3-second delay to simulate slow API
+        await new Promise(resolve => setTimeout(resolve, 3000));
+
+        const response = await fetch(`${API_BASE_URL}/observations?${params}`);
+        const data: ApiResponse = await response.json();
+
+        console.log(`Fetched ${data.results.length} bird observations`);
+
+        const renderStartTime = Date.now();
+        const processedResults = data.results.map(obs => ({
+          ...obs,
+          photos: obs.photos.map(photo => ({
+            ...photo,
+            url: photo.url.replace('/square.', '/large.').replace('/thumb.', '/large.').replace('/small.', '/large.').replace('/medium.', '/large.')
+          }))
+        }));
+        const renderDuration = Date.now() - renderStartTime;
+
+        span.setAttribute('render_duration_ms', renderDuration);
+        span.setAttribute('results_count', data.results.length);
+        span.setAttribute('api_delay_ms', 3000);
+
+        return processedResults;
+      } catch (error) {
+        console.log('Search error:', error);
+        return [];
       }
-
-      // Intentional 3-second delay to simulate slow API
-      await new Promise(resolve => setTimeout(resolve, 3000));
-
-      const response = await fetch(`${API_BASE_URL}/observations?${params}`);
-      const data: ApiResponse = await response.json();
-
-      console.log(`Fetched ${data.results.length} bird observations`);
-
-      const processedResults = data.results.map(obs => ({
-        ...obs,
-        photos: obs.photos.map(photo => ({
-          ...photo,
-          url: photo.url.replace('/square.', '/large.').replace('/thumb.', '/large.').replace('/small.', '/large.').replace('/medium.', '/large.')
-        }))
-      }));
-
-      return processedResults;
-    } catch (error) {
-      console.log('Search error:', error);
-      return [];
-    }
+    });
   };
 
   const handleSearchPress = async () => {
