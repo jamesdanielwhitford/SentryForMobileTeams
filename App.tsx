@@ -19,6 +19,10 @@ import * as Sentry from "@sentry/react-native";
 Sentry.init({
   dsn: "https://bad353238bc242f7624136536791f003@o1176753.ingest.us.sentry.io/4510074214219776",
   sendDefaultPii: true,
+  // Record Session Replays for 100% of Sessions and 100% of Replays on Errors
+  replaysSessionSampleRate: 1.0,
+  replaysOnErrorSampleRate: 1.0,
+  integrations: [Sentry.mobileReplayIntegration()],
 });
 
 interface Photo {
