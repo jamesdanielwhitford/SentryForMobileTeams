@@ -14,6 +14,12 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
+import * as Sentry from "@sentry/react-native";
+
+Sentry.init({
+  dsn: "https://bad353238bc242f7624136536791f003@o1176753.ingest.us.sentry.io/4510074214219776",
+  sendDefaultPii: true,
+});
 
 interface Photo {
   id: number;
@@ -341,4 +347,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default App;
+export default Sentry.wrap(App);
