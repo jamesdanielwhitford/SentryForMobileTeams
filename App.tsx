@@ -286,12 +286,12 @@ function BirdViewer() {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.errorButton}
+          style={styles.feedbackButton}
           onPress={() => {
             Sentry.showFeedbackWidget();
           }}
         >
-          <Text style={styles.errorButtonText}>Give Feedback</Text>
+          <Text style={styles.feedbackButtonText}>Give Feedback</Text>
         </TouchableOpacity>
       </View>
 
