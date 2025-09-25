@@ -17,7 +17,7 @@ import {
 import * as Sentry from "@sentry/react-native";
 
 Sentry.init({
-  dsn: "https://bad353238bc242f7624136536791f003@o1176753.ingest.us.sentry.io/4510074214219776",
+  dsn: "https://5b27f35f930d621f364362bb018d9a3b@o1176753.ingest.us.sentry.io/4510079474860032",
   sendDefaultPii: true,
   // Set tracesSampleRate to 1.0 to capture 100% of transactions for tracing.
   // We recommend adjusting this value in production.
