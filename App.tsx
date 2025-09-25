@@ -15,9 +15,9 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import * as Sentry from "@sentry/react-native";
+import { FeedbackWidget } from "@sentry/react-native";
 
 Sentry.init({
-  // dsn: "https://33135b5c26319531c9c84e81226e2a0a@o1176753.ingest.us.sentry.io/4510079739232256",
   dsn: "YOUR_SENTRY_DSN_HERE",
   sendDefaultPii: true,
   // Set tracesSampleRate to 1.0 to capture 100% of transactions for tracing.
@@ -26,7 +26,9 @@ Sentry.init({
   // Record Session Replays for 100% of Sessions and 100% of Replays on Errors
   replaysSessionSampleRate: 1.0,
   replaysOnErrorSampleRate: 1.0,
-  integrations: [Sentry.mobileReplayIntegration()],
+  integrations: [Sentry.mobileReplayIntegration(),
+    Sentry.feedbackIntegration(),
+  ],
 });
 
 interface Photo {
@@ -282,6 +284,15 @@ function BirdViewer() {
         >
           <Text style={styles.errorButtonText}>Native Crash</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.errorButton}
+          onPress={() => {
+            Sentry.showFeedbackWidget();
+          }}
+        >
+          <Text style={styles.errorButtonText}>Give Feedback</Text>
+        </TouchableOpacity>
       </View>
 
       {error && (
@@ -362,6 +373,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   errorButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  feedbackButton: {
+    flex: 1,
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  feedbackButtonText: {
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '600',
