@@ -56,6 +56,37 @@ function App() {
   );
 }
 
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+interface ErrorBoundaryProps {
+  children: React.ReactNode;
+}
+
+class BirdViewerErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('Caught error:', error, info);
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <Text style={{ color: 'red', padding: 16 }}>Something went wrong while showing observations.</Text>;
+    }
+
+    return this.props.children;
+  }
+}
+
 function BirdViewer() {
   const safeAreaInsets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,7 +95,7 @@ function BirdViewer() {
   const [error, setError] = useState<string | null>(null);
   const [searchCount, setSearchCount] = useState(0);
 
-  const fetchBirdObservations = async (): Promise<BirdObservation[]> => {
+  const fetchBirdObservations = async () => {
     try {
       const params = new URLSearchParams({
         iconic_taxa: 'Aves',
@@ -208,6 +239,26 @@ function BirdViewer() {
         </TouchableOpacity>
       </View>
 
+      <View style={styles.errorButtonsContainer}>
+        <TouchableOpacity
+          style={styles.errorButton}
+          onPress={() => {
+            throw new Error('My first Sentry error!');
+          }}
+        >
+          <Text style={styles.errorButtonText}>Throw Error</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.errorButton}
+          onPress={() => {
+            Sentry.nativeCrash();
+          }}
+        >
+          <Text style={styles.errorButtonText}>Native Crash</Text>
+        </TouchableOpacity>
+      </View>
+
       {error && (
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{error}</Text>
@@ -220,13 +271,15 @@ function BirdViewer() {
         </View>
       )}
 
-      <FlatList
-        data={observations}
-        keyExtractor={(item, index) => `${item.id}-${index}`}
-        renderItem={renderObservation}
-        style={styles.resultsList}
-        showsVerticalScrollIndicator={false}
-      />
+      <BirdViewerErrorBoundary>
+        <FlatList
+          data={observations}
+          keyExtractor={(item, index) => `${item.id}-${index}`}
+          renderItem={renderObservation}
+          style={styles.resultsList}
+          showsVerticalScrollIndicator={false}
+        />
+      </BirdViewerErrorBoundary>
     </View>
   );
 }
@@ -267,6 +320,38 @@ const styles = StyleSheet.create({
   searchButtonText: {
     color: '#ffffff',
     fontSize: 16,
+    fontWeight: '600',
+  },
+  errorButtonsContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 12,
+  },
+  errorButton: {
+    flex: 1,
+    backgroundColor: '#ff4444',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  errorButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  feedbackButton: {
+    flex: 1,
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  feedbackButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
     fontWeight: '600',
   },
   errorContainer: {
